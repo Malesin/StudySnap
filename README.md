@@ -1,103 +1,167 @@
-# Memo — Mobile App (Flutter Fullstack + Google Gemini AI)
+<div align="center">
+  <img src="assets/images/studysnap_mascot.jpg" alt="StudySnap Mascot" width="120" style="border-radius: 24px;" />
+  <br />
+  <img src="assets/images/studysnap_wordmark.png" alt="StudySnap Logo" width="320" />
+  <br />
+  <p><strong>All-in-One Mobile AI Exam Preparation &amp; Intelligent Learning Companion</strong></p>
 
-Aplikasi catatan mobile **Memo** yang dibangun secara *fullstack* menggunakan Flutter (Dart) dengan desain modern, minimalis, dan palet warna pastel yang lembut. Aplikasi ini mengintegrasikan **Google Gemini 1.5 Flash AI Assistant** dengan arsitektur *hybrid* (online API + *smart local engine fallback*) untuk kenyamanan dan kestabilan presentasi.
-
----
-
-## 📱 Fitur Utama
-
-1. **Pencarian Real-Time & Filter Folder:**
-   - Pencarian instan berdasarkan judul atau isi memo melalui *search bar* berbentuk pil.
-   - Filter cepat berdasarkan kategori (*Semua*, *Kuliah*, *Pribadi*, dll.).
-   - Kemampuan membuat folder/kategori baru secara dinamis.
-
-2. **Kartu Memo Pastel & Interaktif:**
-   - Tampilan grid 2 kolom dengan 6 variasi warna pastel (Lavender, Peach, Soft Pink, Mint Green, Soft Yellow, Sky Blue).
-   - Indikator tanggal pembuatan dan ikon media (foto/mikrofon).
-   - *Tap* untuk membuka mode edit, dan *Long-press* untuk memunculkan pop-up konfirmasi hapus memo.
-
-3. **Multimodal Input (Teks, Foto, dan Suara):**
-   - **Teks:** Form catatan luas dengan pemilihan folder berbasis *pill dropdown*.
-   - **Foto:** Lampirkan foto dari kamera atau galeri dengan thumbnail, tombol hapus foto, serta fitur pratinjau foto layar penuh (*full-screen preview*).
-   - **Voice-to-Text:** Rekam suara langsung dan otomatis ubah menjadi teks di dalam catatan menggunakan `speech_to_text` dengan proteksi *anti-crash*.
-
-4. **Expandable Floating Action Button (Speed Dial):**
-   - Tombol `+` di pojok kanan bawah yang membuka 3 opsi cepat:
-     - 📝 Tulis Catatan Teks
-     - 🖼️ Pilih Foto dari Galeri
-     - 🎙️ Langsung Rekam Suara (*Auto-start Voice*)
-
-5. **Navigasi Bawah 4 Tab (Home, Camera, Folder, & Smart AI):**
-   - **Tab Home:** Menampilkan daftar seluruh memo & pencarian real-time.
-   - **Tab Camera (Quick Capture):** Langsung membuka kamera perangkat untuk mengambil foto instan dan meneruskannya ke form memo baru.
-   - **Tab Folder:** Pusat manajemen folder berbentuk kartu interaktif. Menampilkan jumlah catatan per folder, dan saat ditekan akan membuka daftar catatan khusus pada kategori tersebut.
-   - **Tab Smart AI Assistant:** Asisten cerdas berbasis Google Gemini untuk analisis catatan.
-
-6. **✨ Fitur Cerdas Smart AI Assistant (`google_generative_ai`):**
-   - **📁 Rapikan Folder & Buat Judul Otomatis:** Menganalisis seluruh isi memo dan menyarankan pemindahan folder yang paling tepat. PENTING: Jika ada memo yang berstatus *"Tanpa Judul"*, AI otomatis membuatkan judul yang cerdas dan relevan dari isi catatan! Dilengkapi tombol *"Terapkan Semua"* untuk update instan.
-   - **✅ Ekstrak To-Do & Action Items:** Mendeteksi kalimat aksi dan tugas penting di dalam catatan lalu menyajikannya dalam checklist interaktif. Tugas yang selesai dicentang otomatis hilang agar daftar tetap rapi.
-   - **💬 Tanya Catatan Saya (Ask Memo):** Ajukan pertanyaan apa pun mengenai catatanmu (contoh: *"Ada kuis apa minggu depan?"*), dan AI akan menjawab secara cerdas berdasarkan isi memo di perangkatmu!
-   - **🛡️ Hybrid Fallback Engine:** Mendukung Google Gemini 1.5 Flash (online via API Key) dan otomatis beralih ke Smart Heuristics Engine lokal jika offline, sehingga 100% aman dan anti-gagal saat demonstrasi.
-
-7. **Local Database & Offline First:**
-   - Data memo dan kategori tersimpan secara persisten di `SharedPreferences`.
-   - File foto secara otomatis disalin dari direktori sementara ke penyimpanan dokumen aplikasi permanen (`getApplicationDocumentsDirectory()`) agar foto tidak hilang saat cache dibersihkan oleh OS.
+  <p>
+    <img src="https://img.shields.io/badge/Flutter-3.x-02569B?style=for-the-badge&logo=flutter&logoColor=white" alt="Flutter" />
+    <img src="https://img.shields.io/badge/Dart-3.x-0175C2?style=for-the-badge&logo=dart&logoColor=white" alt="Dart" />
+    <img src="https://img.shields.io/badge/Google%20Gemini-AI%20Vision-8E75B2?style=for-the-badge&logo=googlegemini&logoColor=white" alt="Google Gemini AI" />
+    <img src="https://img.shields.io/badge/ML%20Kit-On--Device%20OCR-4285F4?style=for-the-badge&logo=google&logoColor=white" alt="ML Kit" />
+    <img src="https://img.shields.io/badge/Platform-Android-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Android" />
+  </p>
+</div>
 
 ---
 
-## 📂 Struktur Proyek (`lib/`)
+## 🎯 Tentang StudySnap
 
-Proyek ini dibatasi menjadi berkas modular yang terstruktur rapi:
+**StudySnap** adalah aplikasi mobile edukasi berbasis Flutter yang dirancang untuk mengubah kebiasaan belajar pasif (*passive reading*) menjadi latihan aktif (*active recall* & *spaced repetition*).
+
+Cukup dengan **memotret slide kuliah**, **mengunggah file materi (`.pptx`, `.pdf`, `.docx`, `.txt`)**, atau **menempelkan catatan**, StudySnap mengekstrak konsep inti materi tersebut dan secara otomatis menyusun:
+- **5 Soal Kuis Pilihan Ganda Interaktif** lengkap dengan pembahasan rujukan slide & **Peta Diagnostik Pemahaman**.
+- **3D Interactive Flashcards** berbasis **Sistem Leitner (Box 1–5)** untuk pengulangan berkala jangka panjang.
+- **"Ask My Slide" AI Tutor** berbasis chat & suara (*Speech-to-Text* + *Text-to-Speech*) yang menjawab pertanyaan mahasiswa sesuai konteks materi yang sedang dibuka.
+
+---
+
+## ✨ Fitur Utama
+
+| Modul | Deskripsi Fitur |
+| :--- | :--- |
+| **🏠 Home Dashboard** | Ringkasan persentase **Kesiapan Ujian**, countdown hari ujian, bel pengingat belajar, hero *Quick Scan*, dan kartu progres per mata kuliah. |
+| **📸 Smart Camera & Document Hub** | Kamera belakang *live* dengan senter flash (`camera`), pemilih galeri (`image_picker`), **pengenal teks *on-device* (`ML Kit`)**, serta **Upload File (`PPTX`, `PDF`, `DOCX`, `TXT`)** langsung dari penyimpanan HP. |
+| **📝 Quiz Arena & Peta Diagnostik** | 5 soal pilihan ganda dinamis dengan timer hitung mundur (`00:45`), progress bar 5 segmen, sorotan jawaban benar/salah, **Pembahasan Gemini AI + Audio TTS**, serta grafik **Peta Diagnostik Pemahaman** per subtopik. |
+| **🃏 3D Flashcards (Sistem Leitner)** | Kartu hafalan animasi flip 3D dengan 5 tingkat penguasaan (**Box 1 – Box 5**), tombol *bookmark*, audio pembacaan kartu (`flutter_tts`), dan tombol penilaian ingatan (*Belum Paham*, *Sudah Ingat*, *Sangat Mahir*). |
+| **🎙️ Ask My Slide (AI Voice & Chat Tutor)** | Asisten tanya-jawab kontekstual berbasis teks dan mikrofon (*Speech-to-Text*) untuk menanyakan konsep atau meminta analogi sederhana dari slide aktif. |
+| **⚙️ Profile & Exam Utilities** | Pemilih prioritas model Gemini AI (`Cepat` vs `Akurasi Tinggi`), penyimpanan API Key lokal aman, **One-Page Exam Cheat Sheet** + Audio PodStudy, **Focus Pomodoro Timer (25:00)**, dan reset data demo presentasi. |
+
+---
+
+## 🧠 Arsitektur Sistem & Hybrid AI Pipeline
+
+StudySnap menggunakan pendekatan **Hybrid AI (Cloud Multimodal + On-Device Smart Engine)** agar tetap akurat saat online dan tetap andal meskipun koneksi internet terbatas atau API Key belum dikonfigurasi:
+
+```mermaid
+flowchart LR
+    Input["📷 Kamera Live / Galeri / Upload PPTX, PDF, DOCX, TXT"] --> Parser["📄 SlideDocumentParser<br/>(XML PPTX/DOCX, PDF FlateDecode, ML Kit OCR)"]
+    Parser --> Decision{"API Key Gemini<br/>Tersedia?"}
+    Decision -->|Ya - Online| Gemini["✨ Google Gemini API<br/>(gemini-3.5-flash-lite / gemini-flash-latest / 2.5 Pro)<br/>Strict JSON & Grounding"]
+    Decision -->|Tidak / Offline| LocalAI["⚡ Smart Document Engine<br/>(Ekstraksi Definisi, Fakta & Pengecoh Kontekstual)"]
+    Gemini --> Output["📦 Paket Belajar: 5 Kuis + 3D Flashcards + Cheat Sheet"]
+    LocalAI --> Output
+    Output --> Storage["💾 Offline-First Storage (SharedPreferences & File Dir)"]
+```
+
+---
+
+## 📱 Pratinjau Antarmuka (Mockup)
+
+<div align="center">
+  <img src="docs/mockups/studysnap_mockup_camera.jpg" alt="StudySnap Camera Scan Mockup" width="270" />
+  &nbsp;&nbsp;&nbsp;&nbsp;
+  <img src="docs/mockups/studysnap_mockup_quiz.jpg" alt="StudySnap Quiz Arena Mockup" width="270" />
+</div>
+
+---
+
+## 📂 Struktur Proyek
 
 ```text
 lib/
-├── main.dart               # Inisialisasi aplikasi, setup tema, dan BottomNavigationBar (4 Tab)
-├── memo_model.dart         # Model data Memo, SharedPreferences helper, palet warna, & dummy seed data
-├── home_screen.dart        # Search bar, filter folder, GridView memo, pop-up dialog hapus, & FAB SpeedDial
-├── folder_screen.dart      # Layar manajemen kartu folder & detail catatan per folder
-├── memo_card.dart          # Komponen kartu memo warna pastel dengan indikator media
-├── memo_form_screen.dart   # Form input catatan, pill dropdown, thumbnail foto, & tombol rekam suara
-└── smart_ai_screen.dart    # Tab Asisten AI (Google Gemini & Smart Engine pengatur folder & To-Do)
+├── main.dart                              # Entry point aplikasi & MainShellScreen (5-tab navigation)
+├── theme/
+│   └── app_theme.dart                     # Palet warna Academic-Tech, shadow, & ThemeData Material 3
+├── models/
+│   └── studysnap_models.dart              # Model CourseStudySet, QuizQuestion, FlashcardItem, TutorMessage, UserStudyProfile
+├── services/
+│   ├── gemini_study_service.dart          # Integrasi Google Gemini API (JSON mode) + Smart Document Engine lokal
+│   ├── slide_document_parser.dart         # Parser .pptx, .docx (Word), .pdf (FlateDecode), .txt, & ML Kit OCR
+│   ├── studysnap_storage.dart             # Persistensi offline-first (SharedPreferences & direktori dokumen)
+│   └── audio_service.dart                 # Layanan Text-to-Speech (flutter_tts) bahasa Indonesia
+├── screens/
+│   ├── home_dashboard_screen.dart         # Dashboard kesiapan ujian & daftar mata kuliah
+│   ├── smart_camera_screen.dart           # Kamera live, galeri, upload file PPTX/PDF/DOCX, & input teks
+│   ├── quiz_arena_screen.dart             # Arena kuis interaktif, pembahasan AI, & peta diagnostik
+│   ├── flashcards_tutor_screen.dart       # Flashcards 3D Sistem Leitner & dock Ask My Slide
+│   └── profile_settings_screen.dart       # Profil mahasiswa, konfigurasi model/API Key, Cheat Sheet & Pomodoro
+└── widgets/
+    ├── ask_my_slide_sheet.dart            # Modal chat & voice tutor interaktif (speech_to_text + flutter_tts)
+    └── course_hub_sheet.dart              # Hub ringkas per mata kuliah (Kuis, Flashcards, Tutor, Cheat Sheet)
 ```
-├── memo_card.dart          # Komponen kartu memo warna pastel dengan indikator media
-├── memo_form_screen.dart   # Form input catatan, pill dropdown, thumbnail foto, & tombol rekam suara
-└── smart_ai_screen.dart    # Tab Asisten AI (Google Gemini & Smart Engine pengatur folder & To-Do)
+
+```text
+docs/
+├── mockups/                               # Visual pratinjau UI aplikasi
+└── proposal/
+    ├── Laporan_Proposal_StudySnap_Mobile_Computing.docx
+    └── Presentasi_Proposal_StudySnap_Mobile_Computing.pptx
 ```
 
 ---
 
-## 🛠️ Dependencies
+## 🛠️ Teknologi & Dependencies
 
-* `flutter`: SDK
-* `google_generative_ai: ^0.4.7` — Google Generative AI SDK resmi untuk model Gemini.
-* `shared_preferences: ^2.3.2` — Penyimpanan lokal JSON data catatan & kategori.
-* `image_picker: ^1.1.2` — Akses kamera dan galeri foto perangkat.
-* `speech_to_text: ^7.0.0` — Transkripsi suara menjadi teks secara langsung.
-* `flutter_speed_dial: ^7.0.0` — Tombol aksi melayang dengan animasi expandable.
-* `path_provider: ^2.1.4` & `path: ^1.9.0` — Manajemen direktori lokal dan penyimpanan foto permanen.
-* `intl: ^0.19.0` — Format tanggal ringkas.
+* **Framework:** Flutter & Dart SDK (`^3.14.0`)
+* **Generative AI:** [`google_generative_ai`](https://pub.dev/packages/google_generative_ai)
+* **On-Device OCR & Camera:** [`camera`](https://pub.dev/packages/camera), [`image_picker`](https://pub.dev/packages/image_picker), [`google_mlkit_text_recognition`](https://pub.dev/packages/google_mlkit_text_recognition)
+* **Document Parsers:** [`file_picker`](https://pub.dev/packages/file_picker), [`archive`](https://pub.dev/packages/archive), [`xml`](https://pub.dev/packages/xml)
+* **Voice & Audio:** [`speech_to_text`](https://pub.dev/packages/speech_to_text), [`flutter_tts`](https://pub.dev/packages/flutter_tts)
+* **Local Persistence:** [`shared_preferences`](https://pub.dev/packages/shared_preferences), [`path_provider`](https://pub.dev/packages/path_provider), [`path`](https://pub.dev/packages/path)
 
 ---
 
-## 🚀 Cara Menjalankan
+## 🚀 Cara Menjalankan Proyek
 
-1. **Clone repository:**
-   ```bash
-   git clone https://github.com/Malesin/memoprojectmini.git
-   cd memoprojectmini
-   ```
+### 1. Clone Repository
+```bash
+git clone https://github.com/retinazer1231/studysnap.git
+cd studysnap
+```
 
-2. **Install dependencies:**
-   ```bash
-   flutter pub get
-   ```
+### 2. Install Dependencies
+```bash
+flutter pub get
+```
 
-3. **Jalankan aplikasi:**
-   ```bash
-   flutter run
-   ```
+### 3. Jalankan Aplikasi
+```bash
+flutter run
+```
 
-4. **Jalankan pengujian (Tests):**
-   ```bash
-   flutter test
-   ```
+### 4. Konfigurasi Gemini API Key (Opsional untuk Mode Cloud Online)
+> ⚠️ **Keamanan:** Jangan pernah menyimpan API Key secara *hardcoded* di dalam kode sumber atau mengunggahnya ke repositori publik.
+1. Buat API Key gratis melalui [Google AI Studio](https://aistudio.google.com/).
+2. Buka aplikasi StudySnap → masuk ke tab **Profile**.
+3. Pilih menu konfigurasi Gemini AI → tempel API Key Anda → ketuk **Simpan**.
+
+### 5. Build APK Rilis (Android)
+```bash
+flutter build apk --release
+```
+Output APK akan tersedia di `build/app/outputs/flutter-apk/app-release.apk`.
+
+### 6. Pengujian Otomatis & Analisis Kode
+```bash
+flutter analyze
+flutter test
+```
+
+---
+
+## 👥 Tim Pengembang (Kelompok 12 — Mobile Computing)
+
+| No | Nama Mahasiswa | Fokus Pengembangan |
+| :---: | :--- | :--- |
+| **1** | **Ryan Rahardjo** | Project Lead, Mobile Architecture & Smart Camera |
+| **2** | **Athaur Rahman Saputra** | Gemini AI Pipeline, Prompt Engineering & Quiz Arena |
+| **3** | **Vina Vidia Astuti** | 3D Flashcards (Sistem Leitner), Storage Lokal & UI/UX |
+| **4** | **Faiz Rifat Praditama** | Ask My Slide AI Tutor, Pengujian & Dokumentasi |
+
+---
+
+<div align="center">
+  <sub>Dikembangkan sebagai Proyek Akhir Mata Kuliah <strong>Mobile Computing</strong> • 2026</sub>
+</div>

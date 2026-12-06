@@ -1,16 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:image_picker/image_picker.dart';
-import 'folder_screen.dart';
-import 'home_screen.dart';
-import 'memo_form_screen.dart';
-import 'memo_model.dart';
-import 'smart_ai_screen.dart';
+import 'models/studysnap_models.dart';
+import 'screens/flashcards_tutor_screen.dart';
+import 'screens/home_dashboard_screen.dart';
+import 'screens/profile_settings_screen.dart';
+import 'screens/quiz_arena_screen.dart';
+import 'screens/smart_camera_screen.dart';
+import 'services/studysnap_storage.dart';
+import 'theme/app_theme.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Atur orientasi dan warna status bar agar bersih dan konsisten
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(
       statusBarColor: Colors.transparent,
@@ -18,178 +19,280 @@ void main() async {
     ),
   );
 
-  runApp(const MemoApp());
+  runApp(const StudySnapApp());
 }
 
-/// Root Widget Aplikasi Memo
-class MemoApp extends StatelessWidget {
-  const MemoApp({super.key});
+/// Root Aplikasi StudySnap — All-in-One Mobile AI Exam Preparation & Study Companion
+class StudySnapApp extends StatelessWidget {
+  const StudySnapApp({super.key});
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Memo',
+      title: 'StudySnap',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        useMaterial3: true,
-        scaffoldBackgroundColor: Colors.white,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF4A80F0),
-          primary: const Color(0xFF4A80F0),
-          surface: Colors.white,
-        ),
-        appBarTheme: const AppBarTheme(
-          backgroundColor: Colors.white,
-          elevation: 0,
-          scrolledUnderElevation: 0,
-          surfaceTintColor: Colors.transparent,
-          iconTheme: IconThemeData(color: Color(0xFF212121)),
-        ),
-      ),
-      home: const MainNavigationScreen(),
+      theme: StudySnapTheme.lightTheme(),
+      home: const MainShellScreen(),
     );
   }
 }
 
-/// Layar Pembungkus Utama dengan BottomNavigationBar 4 Tab
-/// (Home, Camera Quick Capture, Folder, & Smart AI)
-class MainNavigationScreen extends StatefulWidget {
-  const MainNavigationScreen({super.key});
+/// Navigasi Utama 5 Tab sesuai Figma Mockup:
+/// 0: Home | 1: Camera Scan | 2: Quiz Arena | 3: Flashcards | 4: Profile
+class MainShellScreen extends StatefulWidget {
+  const MainShellScreen({super.key});
 
   @override
-  State<MainNavigationScreen> createState() => _MainNavigationScreenState();
+  State<MainShellScreen> createState() => _MainShellScreenState();
 }
 
-class _MainNavigationScreenState extends State<MainNavigationScreen> {
-  int _currentIndex = 0;
-  final GlobalKey<HomeScreenState> _homeKey = GlobalKey<HomeScreenState>();
-  final GlobalKey<FolderScreenState> _folderKey =
-      GlobalKey<FolderScreenState>();
+class _MainShellScreenState extends State<MainShellScreen> {
+  int _currentTab = 0;
+  bool _isLoading = true;
+  List<CourseStudySet> _courses = [];
+  UserStudyProfile _profile = const UserStudyProfile();
+  String? _activeCourseId;
 
-  /// Indeks tampilan halaman aktif dalam IndexedStack
-  int get _activePageIndex {
-    if (_currentIndex == 2) return 1; // FolderScreen
-    if (_currentIndex == 3) return 2; // SmartAIScreen
-    return 0; // HomeScreen
+  @override
+  void initState() {
+    super.initState();
+    _loadInitialData();
   }
 
-  /// Fitur Quick Capture: Mengambil foto instan menggunakan kamera lalu langsung membuka form memo
-  Future<void> _quickCaptureCamera() async {
-    try {
-      final picker = ImagePicker();
-      final XFile? photo = await picker.pickImage(
-        source: ImageSource.camera,
-        imageQuality: 85,
+  Future<void> _loadInitialData() async {
+    final loadedCourses = await StudySnapStorage.loadCourses();
+    final loadedProfile = await StudySnapStorage.loadProfile();
+    if (!mounted) return;
+    setState(() {
+      _courses = loadedCourses;
+      _profile = loadedProfile;
+      _activeCourseId =
+          loadedCourses.isNotEmpty ? loadedCourses.first.id : null;
+      _isLoading = false;
+    });
+  }
+
+  Future<void> _handleCourseUpdated(CourseStudySet updated) async {
+    final nextList = await StudySnapStorage.upsertCourse(updated);
+    if (!mounted) return;
+    setState(() {
+      _courses = nextList;
+      _activeCourseId = updated.id;
+    });
+  }
+
+  Future<void> _handleDeleteCourse(String id) async {
+    final nextList = await StudySnapStorage.deleteCourse(id);
+    if (!mounted) return;
+    setState(() {
+      _courses = nextList;
+      if (_activeCourseId == id) {
+        _activeCourseId = nextList.isNotEmpty ? nextList.first.id : null;
+      }
+    });
+  }
+
+  Future<void> _handleProfileUpdated(UserStudyProfile nextProfile) async {
+    await StudySnapStorage.saveProfile(nextProfile);
+    if (!mounted) return;
+    setState(() => _profile = nextProfile);
+  }
+
+  Future<void> _handleResetDemo() async {
+    await StudySnapStorage.resetToDemoData();
+    await _loadInitialData();
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Data demo presentasi berhasil dimuat ulang!'),
+          backgroundColor: StudySnapColors.primary,
+        ),
       );
-
-      if (photo != null && mounted) {
-        // Salin ke penyimpanan dokumen lokal permanen
-        final permanentPath =
-            await MemoStorage.copyImageToPermanentDir(photo.path);
-
-        if (!mounted) return;
-        final result = await Navigator.push<bool>(
-          context,
-          MaterialPageRoute(
-            builder: (context) => MemoFormScreen(
-              initialImagePath: permanentPath,
-            ),
-          ),
-        );
-
-        // Jika memo disimpan, refresh tampilan home dan folder
-        if (result == true) {
-          _homeKey.currentState?.loadData();
-          _folderKey.currentState?.loadData();
-        }
-      }
-    } catch (e) {
-      debugPrint('Error quick capture camera: $e');
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Gagal mengakses kamera'),
-            backgroundColor: Color(0xFFE53935),
-          ),
-        );
-      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    if (_isLoading) {
+      return const Scaffold(
+        backgroundColor: StudySnapColors.bgLight,
+        body: Center(
+          child: CircularProgressIndicator(color: StudySnapColors.primary),
+        ),
+      );
+    }
+
+    final isDarkCameraTab = _currentTab == 1;
+
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor:
+          isDarkCameraTab ? StudySnapColors.darkBg : StudySnapColors.bgLight,
       body: IndexedStack(
-        index: _activePageIndex,
+        index: _currentTab,
         children: [
-          HomeScreen(key: _homeKey),
-          FolderScreen(
-            key: _folderKey,
-            onMemosUpdated: () {
-              _homeKey.currentState?.loadData();
+          HomeDashboardScreen(
+            courses: _courses,
+            profile: _profile,
+            onNavigateToCamera: () => setState(() => _currentTab = 1),
+            onOpenQuiz: (course) {
+              setState(() {
+                _activeCourseId = course.id;
+                _currentTab = 2;
+              });
+            },
+            onOpenFlashcards: (course) {
+              setState(() {
+                _activeCourseId = course.id;
+                _currentTab = 3;
+              });
+            },
+            onCourseUpdated: _handleCourseUpdated,
+            onDeleteCourse: _handleDeleteCourse,
+          ),
+          SmartCameraScreen(
+            isActive: _currentTab == 1,
+            onClose: () => setState(() => _currentTab = 0),
+            onStudySetGenerated: (newSet) async {
+              await _handleCourseUpdated(newSet);
+              if (mounted) {
+                setState(() {
+                  _activeCourseId = newSet.id;
+                  _currentTab = 2; // Langsung masuk Quiz Arena
+                });
+              }
             },
           ),
-          SmartAIScreen(
-            onMemosUpdated: () {
-              _homeKey.currentState?.loadData();
-              _folderKey.currentState?.loadData();
-            },
+          QuizArenaScreen(
+            courses: _courses,
+            selectedCourseId: _activeCourseId,
+            onSelectCourse: (id) => setState(() => _activeCourseId = id),
+            onCourseUpdated: _handleCourseUpdated,
+            onExitToHome: () => setState(() => _currentTab = 0),
+            onOpenFlashcardsForCourse: () => setState(() => _currentTab = 3),
+          ),
+          FlashcardsTutorScreen(
+            courses: _courses,
+            selectedCourseId: _activeCourseId,
+            onCourseUpdated: _handleCourseUpdated,
+            onBackToHome: () => setState(() => _currentTab = 0),
+          ),
+          ProfileSettingsScreen(
+            profile: _profile,
+            courses: _courses,
+            onProfileUpdated: _handleProfileUpdated,
+            onResetDemoData: _handleResetDemo,
           ),
         ],
       ),
-      bottomNavigationBar: Container(
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          border: Border(
-            top: BorderSide(color: Color(0xFFEEEEEE), width: 1.0),
-          ),
-        ),
-        child: BottomNavigationBar(
-          currentIndex: _currentIndex,
-          elevation: 0,
-          type: BottomNavigationBarType.fixed,
-          backgroundColor: Colors.white,
-          selectedItemColor: const Color(0xFF4A80F0),
-          unselectedItemColor: const Color(0xFF9E9E9E),
-          selectedLabelStyle: const TextStyle(
-            fontWeight: FontWeight.bold,
-            fontSize: 12,
-          ),
-          unselectedLabelStyle: const TextStyle(
-            fontWeight: FontWeight.w500,
-            fontSize: 12,
-          ),
-          onTap: (index) {
-            if (index == 0) {
-              setState(() => _currentIndex = 0);
-            } else if (index == 1) {
-              // Tab Camera adalah Quick Capture: langsung buka kamera tanpa meninggalkan layar aktif
-              _quickCaptureCamera();
-            } else if (index == 2) {
-              _folderKey.currentState?.loadData();
-              setState(() => _currentIndex = 2);
-            } else if (index == 3) {
-              setState(() => _currentIndex = 3);
-            }
-          },
-          items: const [
-            BottomNavigationBarItem(
-              icon: Icon(Icons.home),
-              label: 'Home',
+      bottomNavigationBar: isDarkCameraTab
+          ? null
+          : Container(
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                border: Border(
+                  top: BorderSide(color: StudySnapColors.border, width: 0.9),
+                ),
+              ),
+              child: SafeArea(
+                top: false,
+                child: SizedBox(
+                  height: 66,
+                  child: Row(
+                    children: [
+                      _NavItem(
+                        icon: Icons.home_outlined,
+                        activeIcon: Icons.home_rounded,
+                        label: 'Home',
+                        selected: _currentTab == 0,
+                        onTap: () => setState(() => _currentTab = 0),
+                      ),
+                      _NavItem(
+                        icon: Icons.photo_camera_outlined,
+                        activeIcon: Icons.photo_camera_rounded,
+                        label: 'Camera Scan',
+                        selected: _currentTab == 1,
+                        onTap: () => setState(() => _currentTab = 1),
+                      ),
+                      _NavItem(
+                        icon: Icons.star_outline_rounded,
+                        activeIcon: Icons.star_rounded,
+                        label: 'Quiz Arena',
+                        selected: _currentTab == 2,
+                        onTap: () => setState(() => _currentTab = 2),
+                      ),
+                      _NavItem(
+                        icon: Icons.style_outlined,
+                        activeIcon: Icons.style_rounded,
+                        label: 'Flashcards',
+                        selected: _currentTab == 3,
+                        onTap: () => setState(() => _currentTab = 3),
+                      ),
+                      _NavItem(
+                        icon: Icons.person_outline_rounded,
+                        activeIcon: Icons.person_rounded,
+                        label: 'Profile',
+                        selected: _currentTab == 4,
+                        onTap: () => setState(() => _currentTab = 4),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.camera_alt_outlined),
-              label: 'Camera',
+    );
+  }
+}
+
+class _NavItem extends StatelessWidget {
+  final IconData icon;
+  final IconData activeIcon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _NavItem({
+    required this.icon,
+    required this.activeIcon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final color =
+        selected ? StudySnapColors.primary : StudySnapColors.textMuted;
+    return Expanded(
+      child: InkWell(
+        onTap: onTap,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              width: selected ? 34 : 0,
+              height: 3,
+              margin: const EdgeInsets.only(bottom: 5),
+              decoration: BoxDecoration(
+                color: selected ? StudySnapColors.primary : Colors.transparent,
+                borderRadius: BorderRadius.circular(3),
+              ),
             ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.folder_outlined),
-              activeIcon: Icon(Icons.folder),
-              label: 'Folder',
+            Icon(
+              selected ? activeIcon : icon,
+              size: 22,
+              color: color,
             ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.auto_awesome),
-              label: 'Smart AI',
+            const SizedBox(height: 3),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 10.5,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                color: color,
+              ),
             ),
           ],
         ),
