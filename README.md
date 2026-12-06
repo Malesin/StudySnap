@@ -117,8 +117,8 @@ docs/
 
 ### 1. Clone Repository
 ```bash
-git clone https://github.com/retinazer1231/studysnap.git
-cd studysnap
+git clone https://github.com/Malesin/StudySnap.git
+cd StudySnap
 ```
 
 ### 2. Install Dependencies
