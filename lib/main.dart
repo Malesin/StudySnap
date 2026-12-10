@@ -8,6 +8,8 @@ import 'screens/quiz_arena_screen.dart';
 import 'screens/smart_camera_screen.dart';
 import 'services/studysnap_storage.dart';
 import 'theme/app_theme.dart';
+import 'screens/welcome_screen.dart';
+import 'screens/splash_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -32,7 +34,14 @@ class StudySnapApp extends StatelessWidget {
       title: 'StudySnap',
       debugShowCheckedModeBanner: false,
       theme: StudySnapTheme.lightTheme(),
-      home: const MainShellScreen(),
+
+      routes: {
+        '/home': (context) => const MainShellScreen(),
+      },
+
+      home: SplashScreen(
+        nextScreen: const WelcomeScreen(),
+      ),
     );
   }
 }
