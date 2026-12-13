@@ -513,6 +513,56 @@ class SlideDocumentParser {
     }
   }
 
+  /// Menggabungkan teks OCR dari beberapa foto (urut sesuai pilihan) menjadi
+  /// satu dokumen: setiap foto diperlakukan sebagai satu slide/bagian.
+  /// Foto yang teksnya tidak terbaca tetap dihitung sebagai slide (tanpa poin).
+  static ParsedSlideDocument combinePhotoTexts(List<String?> photoTexts) {
+    final photoCount = photoTexts.length;
+    final sections = <DocumentSection>[];
+    final previewPoints = <String>[];
+    final buffer = StringBuffer();
+    String? firstTitle;
+
+    for (int i = 0; i < photoCount; i++) {
+      final lines = _cleanReadableLines(photoTexts[i] ?? '');
+      final number = i + 1;
+
+      if (lines.isEmpty) {
+        sections.add(DocumentSection(title: 'Foto $number', points: const []));
+        buffer.writeln('=== Foto $number ===');
+        buffer.writeln('(Teks tidak terbaca — lihat gambar Foto $number)');
+        buffer.writeln();
+        continue;
+      }
+
+      final title = _shortenTitle(lines.first);
+      firstTitle ??= title;
+      final points = lines.length > 1 ? lines.skip(1).toList() : [lines.first];
+      sections.add(DocumentSection(title: title, points: points));
+
+      buffer.writeln('=== Foto $number: $title ===');
+      for (final pt in points) {
+        buffer.writeln('• $pt');
+        if (previewPoints.length < 4 && pt.length > 8) {
+          previewPoints.add(pt);
+        }
+      }
+      buffer.writeln();
+    }
+
+    return ParsedSlideDocument(
+      fileName: '$photoCount foto slide',
+      extension: 'foto',
+      inferredTitle: firstTitle ?? 'Kumpulan $photoCount Foto Slide',
+      slideCount: photoCount < 1 ? 1 : photoCount,
+      extractedText: buffer.toString().trim(),
+      previewPoints: previewPoints.isNotEmpty
+          ? previewPoints
+          : ['$photoCount foto slide siap dianalisis'],
+      sections: sections,
+    );
+  }
+
   static List<DocumentSection> _groupLinesIntoSections(
     List<String> lines, {
     required String fallbackTitle,
