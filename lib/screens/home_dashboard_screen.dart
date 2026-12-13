@@ -3,6 +3,7 @@ import '../models/studysnap_models.dart';
 import '../services/studysnap_storage.dart';
 import '../theme/app_theme.dart';
 import '../widgets/course_hub_sheet.dart';
+import 'tryout_screen.dart';
 
 class HomeDashboardScreen extends StatefulWidget {
   final List<CourseStudySet> courses;
@@ -438,6 +439,16 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                 ],
               ),
             ),
+            const SizedBox(height: 14),
+
+            // Simulasi Ujian (Tryout) lintas mata kuliah
+            _TryoutEntryCard(
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => TryoutScreen(courses: widget.courses),
+                ),
+              ),
+            ),
             const SizedBox(height: 24),
 
             // Section Header: Mata Kuliah Terkini + Lihat semua
@@ -492,6 +503,82 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                   onTap: () => _openCourseHub(course),
                 )),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _TryoutEntryCard extends StatelessWidget {
+  final VoidCallback onTap;
+
+  const _TryoutEntryCard({required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(20),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: StudySnapColors.primarySoftBorder),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 46,
+                height: 46,
+                decoration: BoxDecoration(
+                  color: StudySnapColors.warningTint,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: const Icon(
+                  Icons.timer_outlined,
+                  color: StudySnapColors.warning,
+                  size: 23,
+                ),
+              ),
+              const SizedBox(width: 14),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Simulasi Ujian (Tryout)',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w700,
+                        color: StudySnapColors.textDark,
+                      ),
+                    ),
+                    SizedBox(height: 4),
+                    Text(
+                      'Gabung beberapa materi jadi tryout UTS/UAS berwaktu.',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: StudySnapColors.textMuted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              const Icon(
+                Icons.arrow_forward_rounded,
+                color: StudySnapColors.primary,
+                size: 20,
+              ),
+            ],
+          ),
         ),
       ),
     );
