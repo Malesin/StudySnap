@@ -73,9 +73,10 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
             _NotifTile(
               icon: Icons.event_available_rounded,
               color: StudySnapColors.primary,
-              title: 'Ujian dalam ${widget.profile.examDaysLeft} hari',
-              subtitle:
-                  'Fokus kerjakan kuis pada mata kuliah dengan skor di bawah 75.',
+              title: widget.profile.examCountdownText(),
+              subtitle: (widget.profile.daysUntilExam() ?? -1) < 0
+                  ? 'Buka tab Profil untuk mengatur tanggal ujian berikutnya.'
+                  : 'Fokus kerjakan kuis pada mata kuliah dengan skor di bawah 75.',
             ),
             const SizedBox(height: 10),
             _NotifTile(
@@ -310,7 +311,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                       const SizedBox(width: 8),
                       Flexible(
                         child: Text(
-                          'Ujian dalam ${widget.profile.examDaysLeft} hari',
+                          widget.profile.examCountdownText(),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           textAlign: TextAlign.end,

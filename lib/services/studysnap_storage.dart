@@ -105,7 +105,7 @@ class StudySnapStorage {
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString(_keyProfile);
     if (raw == null || raw.isEmpty) {
-      const def = UserStudyProfile();
+      final def = UserStudyProfile.demo();
       await saveProfile(def);
       return def;
     }
@@ -150,7 +150,7 @@ class StudySnapStorage {
   static Future<void> resetToDemoData() async {
     final seeded = _createSeedCourses();
     await saveCourses(seeded);
-    await saveProfile(const UserStudyProfile());
+    await saveProfile(UserStudyProfile.demo());
   }
 
   /// Menyalin foto kamera/galeri ke direktori dokumen permanen aplikasi

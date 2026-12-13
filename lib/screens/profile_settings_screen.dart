@@ -48,70 +48,125 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
   void _showEditProfileDialog() {
     final nameCtrl = TextEditingController(text: widget.profile.fullName);
     final firstCtrl = TextEditingController(text: widget.profile.firstName);
-    final daysCtrl =
-        TextEditingController(text: widget.profile.examDaysLeft.toString());
+    final examNameCtrl = TextEditingController(text: widget.profile.examName);
+    DateTime? examDate = widget.profile.examDate;
 
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-        title: const Text(
-          'Edit Profil & Target Ujian',
-          style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: firstCtrl,
-              decoration: const InputDecoration(labelText: 'Nama Panggilan'),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          backgroundColor: Colors.white,
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+          title: const Text(
+            'Edit Profil & Target Ujian',
+            style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+          ),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: firstCtrl,
+                  decoration:
+                      const InputDecoration(labelText: 'Nama Panggilan'),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: nameCtrl,
+                  decoration: const InputDecoration(labelText: 'Nama Lengkap'),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: examNameCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Nama Ujian (opsional)',
+                    hintText: 'mis. UTS Mobile Computing',
+                  ),
+                ),
+                const SizedBox(height: 12),
+                InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: () async {
+                    final today = UserStudyProfile.dateOnly(DateTime.now());
+                    final current = examDate;
+                    final picked = await showDatePicker(
+                      context: ctx,
+                      initialDate: current != null && !current.isBefore(today)
+                          ? current
+                          : today,
+                      firstDate: today,
+                      lastDate:
+                          DateTime(today.year + 2, today.month, today.day),
+                      helpText: 'Pilih Tanggal Ujian',
+                      cancelText: 'Batal',
+                      confirmText: 'Pilih',
+                    );
+                    if (picked != null) {
+                      setDialogState(() => examDate = picked);
+                    }
+                  },
+                  child: InputDecorator(
+                    decoration: const InputDecoration(
+                      labelText: 'Tanggal Ujian',
+                      suffixIcon: Icon(Icons.event_rounded),
+                    ),
+                    child: Text(
+                      examDate == null
+                          ? 'Belum diatur, ketuk untuk memilih'
+                          : _formatTanggal(examDate!),
+                      style: TextStyle(
+                        fontSize: 14,
+                        color: examDate == null
+                            ? StudySnapColors.textMuted
+                            : StudySnapColors.textDark,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: nameCtrl,
-              decoration: const InputDecoration(labelText: 'Nama Lengkap'),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Batal'),
             ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: daysCtrl,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                  labelText: 'Target Ujian (dalam X hari)'),
+            ElevatedButton(
+              onPressed: () {
+                final updated = widget.profile.copyWith(
+                  firstName: firstCtrl.text.trim().isEmpty
+                      ? widget.profile.firstName
+                      : firstCtrl.text.trim(),
+                  fullName: nameCtrl.text.trim().isEmpty
+                      ? widget.profile.fullName
+                      : nameCtrl.text.trim(),
+                  examName: examNameCtrl.text.trim(),
+                  examDate: examDate,
+                );
+                widget.onProfileUpdated(updated);
+                Navigator.pop(ctx);
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: StudySnapColors.primary,
+                foregroundColor: Colors.white,
+              ),
+              child: const Text('Simpan'),
             ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Batal'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              final days = int.tryParse(daysCtrl.text.trim()) ??
-                  widget.profile.examDaysLeft;
-              final updated = widget.profile.copyWith(
-                firstName: firstCtrl.text.trim().isEmpty
-                    ? widget.profile.firstName
-                    : firstCtrl.text.trim(),
-                fullName: nameCtrl.text.trim().isEmpty
-                    ? widget.profile.fullName
-                    : nameCtrl.text.trim(),
-                examDaysLeft: days,
-              );
-              widget.onProfileUpdated(updated);
-              Navigator.pop(ctx);
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: StudySnapColors.primary,
-              foregroundColor: Colors.white,
-            ),
-            child: const Text('Simpan'),
-          ),
-        ],
       ),
     );
   }
+
+  static const _namaBulan = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
+    'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des',
+  ];
+
+  /// Format tanggal Indonesia singkat, mis. "17 Des 2026".
+  static String _formatTanggal(DateTime d) =>
+      '${d.day} ${_namaBulan[d.month - 1]} ${d.year}';
 
   void _showApiKeyDialog() {
     final ctrl = TextEditingController(text: _apiKey ?? '');
@@ -427,7 +482,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                             borderRadius: BorderRadius.circular(20),
                           ),
                           child: Text(
-                            '🔥 ${widget.profile.streakDays} Hari Streak  •  Ujian H-${widget.profile.examDaysLeft}',
+                            '🔥 ${widget.profile.streakDays} Hari Streak  •  ${widget.profile.examShortLabel()}',
                             style: const TextStyle(
                               fontSize: 11.5,
                               fontWeight: FontWeight.w700,
