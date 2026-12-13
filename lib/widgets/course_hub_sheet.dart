@@ -3,8 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../models/studysnap_models.dart';
 import '../services/audio_service.dart';
+import '../services/pdf_export_service.dart';
 import '../theme/app_theme.dart';
 import 'ask_my_slide_sheet.dart';
+import 'pdf_export_button.dart';
 
 /// Modal Ringkasan Paket Belajar per Mata Kuliah (Hub Kuis, Flashcard, Cheat Sheet & Tutor)
 class CourseHubSheet extends StatelessWidget {
@@ -111,6 +113,11 @@ class CourseHubSheet extends StatelessWidget {
             },
             icon: const Icon(Icons.copy_rounded, size: 18),
             label: const Text('Salin'),
+          ),
+          PdfExportButton(
+            compact: true,
+            label: 'Ekspor Cheat Sheet ke PDF',
+            onExport: () => PdfExportService.shareCheatSheet([course]),
           ),
         ],
       ),
