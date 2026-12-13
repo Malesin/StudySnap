@@ -4,6 +4,7 @@ import '../models/studysnap_models.dart';
 import '../services/audio_service.dart';
 import '../services/studysnap_storage.dart';
 import '../theme/app_theme.dart';
+import '../widgets/pomodoro_timer_dialog.dart';
 
 /// Tab 5: Profil Mahasiswa, Pengaturan Gemini AI, Cheat Sheet & Pomodoro Timer
 class ProfileSettingsScreen extends StatefulWidget {
@@ -334,7 +335,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
   void _showPomodoroDialog() {
     showDialog(
       context: context,
-      builder: (_) => const _PomodoroTimerDialog(),
+      builder: (_) => const PomodoroTimerDialog(),
     );
   }
 
@@ -658,113 +659,6 @@ class _MenuCard extends StatelessWidget {
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _PomodoroTimerDialog extends StatefulWidget {
-  const _PomodoroTimerDialog();
-
-  @override
-  State<_PomodoroTimerDialog> createState() => _PomodoroTimerDialogState();
-}
-
-class _PomodoroTimerDialogState extends State<_PomodoroTimerDialog> {
-  static const int _initialSeconds = 25 * 60;
-  int _secondsLeft = _initialSeconds;
-  bool _running = false;
-  Timer? _timer;
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
-  }
-
-  void _toggle() {
-    if (_running) {
-      _timer?.cancel();
-      setState(() => _running = false);
-    } else {
-      setState(() => _running = true);
-      _timer = Timer.periodic(const Duration(seconds: 1), (_) {
-        if (!mounted) return;
-        if (_secondsLeft > 0) {
-          setState(() => _secondsLeft--);
-        } else {
-          _timer?.cancel();
-          setState(() => _running = false);
-        }
-      });
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final m = (_secondsLeft ~/ 60).toString().padLeft(2, '0');
-    final s = (_secondsLeft % 60).toString().padLeft(2, '0');
-    return AlertDialog(
-      backgroundColor: Colors.white,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-      title: const Text(
-        'Focus Pomodoro Timer',
-        textAlign: TextAlign.center,
-        style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-      ),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Text(
-            '25 menit fokus penuh memahami materi ujian.',
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 12.5, color: StudySnapColors.textMuted),
-          ),
-          const SizedBox(height: 18),
-          Text(
-            '$m:$s',
-            style: const TextStyle(
-              fontSize: 46,
-              fontWeight: FontWeight.w800,
-              color: StudySnapColors.primary,
-            ),
-          ),
-          const SizedBox(height: 16),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              ElevatedButton.icon(
-                onPressed: _toggle,
-                icon: Icon(
-                    _running ? Icons.pause_rounded : Icons.play_arrow_rounded),
-                label: Text(_running ? 'Jeda' : 'Mulai'),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: StudySnapColors.primary,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              OutlinedButton(
-                onPressed: () {
-                  _timer?.cancel();
-                  setState(() {
-                    _running = false;
-                    _secondsLeft = _initialSeconds;
-                  });
-                },
-                style: OutlinedButton.styleFrom(
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
-                child: const Text('Reset'),
-              ),
-            ],
-          ),
-        ],
       ),
     );
   }
