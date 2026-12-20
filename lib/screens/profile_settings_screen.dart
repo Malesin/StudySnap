@@ -2,8 +2,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../models/studysnap_models.dart';
 import '../services/audio_service.dart';
+import '../services/pdf_export_service.dart';
 import '../services/studysnap_storage.dart';
 import '../theme/app_theme.dart';
+import '../widgets/pdf_export_button.dart';
 
 /// Tab 5: Profil Mahasiswa, Pengaturan Gemini AI, Cheat Sheet & Pomodoro Timer
 class ProfileSettingsScreen extends StatefulWidget {
@@ -258,13 +260,25 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                 ),
               ),
               const SizedBox(height: 16),
-              const Text(
-                'One-Page Exam Cheat Sheet',
-                style: TextStyle(
-                  fontSize: 19,
-                  fontWeight: FontWeight.w800,
-                  color: StudySnapColors.textDark,
-                ),
+              Row(
+                children: [
+                  const Expanded(
+                    child: Text(
+                      'One-Page Exam Cheat Sheet',
+                      style: TextStyle(
+                        fontSize: 19,
+                        fontWeight: FontWeight.w800,
+                        color: StudySnapColors.textDark,
+                      ),
+                    ),
+                  ),
+                  PdfExportButton(
+                    compact: true,
+                    label: 'Ekspor semua Cheat Sheet ke PDF',
+                    onExport: () =>
+                        PdfExportService.shareCheatSheet(widget.courses),
+                  ),
+                ],
               ),
               const SizedBox(height: 4),
               const Text(
