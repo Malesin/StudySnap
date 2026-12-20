@@ -58,9 +58,36 @@ class GeminiStudyService {
     ];
   }
 
+  /// Batas jumlah foto galeri yang digabung menjadi satu paket belajar
+  static const int maxPhotosPerStudySet = 10;
+
+  /// Menggabungkan beberapa foto slide (urut) menjadi satu paket belajar:
+  /// setiap foto = satu slide, sehingga `slideCount` sama dengan jumlah foto.
+  static Future<GeneratedStudyResult> generateStudySetFromPhotos({
+    required List<String> imagePaths,
+    required List<String?> ocrTexts,
+    String? preferredCourseName,
+    String? slideTitleHint,
+  }) {
+    final combined = SlideDocumentParser.combinePhotoTexts(ocrTexts);
+    // Foto tanpa teks tetap dihitung lewat slideCountOverride & dikirim sebagai gambar,
+    // tetapi tidak dijadikan bagian kosong agar analyzer offline tidak membuat soal dari judul kosong.
+    final readableSections =
+        combined.sections.where((s) => s.points.isNotEmpty).toList();
+    return generateStudySetFromSlide(
+      imagePaths: imagePaths,
+      slideText: readableSections.isEmpty ? null : combined.extractedText,
+      documentSections: readableSections.isEmpty ? null : readableSections,
+      preferredCourseName: preferredCourseName,
+      slideTitleHint: slideTitleHint ?? combined.inferredTitle,
+      slideCountOverride: imagePaths.length,
+    );
+  }
+
   /// Menganalisis foto slide, file PPTX/PDF/Word (.docx), atau teks menjadi kuis & flashcards akurat
   static Future<GeneratedStudyResult> generateStudySetFromSlide({
     String? imagePath,
+    List<String>? imagePaths,
     Uint8List? pdfBytes,
     String? slideText,
     List<DocumentSection>? documentSections,
@@ -70,6 +97,14 @@ class GeminiStudyService {
   }) async {
     final apiKey = await StudySnapStorage.getGeminiApiKey();
     String? lastError;
+
+    // Semua foto yang dikirim (urut); foto pertama menjadi sampul paket belajar
+    final allImagePaths = <String>[
+      if (imagePath != null && imagePath.isNotEmpty) imagePath,
+      ...?imagePaths?.where((path) => path.isNotEmpty),
+    ];
+    final coverImagePath =
+        allImagePaths.isNotEmpty ? allImagePaths.first : null;
 
     // Bangun konteks terstruktur dari sections jika tersedia agar Gemini membaca seluruh bab/slide
     final structuredContent = _composeStructuredContext(
@@ -88,6 +123,7 @@ Baca dan analisis secara mendalam seluruh materi kuliah di bawah ini (bisa beras
 
 ${preferredCourseName != null && preferredCourseName.isNotEmpty ? 'Mata Kuliah Referensi: "$preferredCourseName"' : ''}
 ${slideTitleHint != null && slideTitleHint.isNotEmpty ? 'Judul Dokumen/Slide: "$slideTitleHint"' : ''}
+${allImagePaths.length > 1 ? 'Terlampir ${allImagePaths.length} foto slide berurutan (Foto 1 sampai Foto ${allImagePaths.length}). Perlakukan setiap foto sebagai satu slide dan gabungkan menjadi satu paket belajar.' : ''}
 
 ISI MATERI LENGKAP:
 ${clippedContent.isNotEmpty ? clippedContent : '(Lihat langsung pada gambar/dokumen PDF yang dilampirkan.)'}
@@ -130,13 +166,12 @@ Keluarkan HANYA objek JSON valid dengan struktur persis ini:
 
       final parts = <Part>[TextPart(promptText)];
 
-      if (imagePath != null && imagePath.isNotEmpty) {
-        final file = File(imagePath);
+      for (final path in allImagePaths) {
+        final file = File(path);
         if (await file.exists()) {
           final bytes = await file.readAsBytes();
-          final mime = imagePath.toLowerCase().endsWith('.png')
-              ? 'image/png'
-              : 'image/jpeg';
+          final mime =
+              path.toLowerCase().endsWith('.png') ? 'image/png' : 'image/jpeg';
           parts.add(DataPart(mime, bytes));
         }
       }
@@ -162,7 +197,7 @@ Keluarkan HANYA objek JSON valid dengan struktur persis ini:
           if (rawText != null && rawText.trim().isNotEmpty) {
             final parsed = _parseStudyPackageJson(
               rawResponse: rawText,
-              imagePath: imagePath,
+              imagePath: coverImagePath,
               preferredCourseName: preferredCourseName,
               slideTitleHint: slideTitleHint,
               slideCountOverride: slideCountOverride,
@@ -185,7 +220,7 @@ Keluarkan HANYA objek JSON valid dengan struktur persis ini:
     // Smart Document Synthesizer Lokal: menyusun soal & pengecoh dari isi dokumen asli!
     await Future.delayed(const Duration(milliseconds: 500));
     final fallbackSet = _buildDocumentAccurateFallbackStudySet(
-      imagePath: imagePath,
+      imagePath: coverImagePath,
       slideText: structuredContent,
       documentSections: documentSections,
       preferredCourseName: preferredCourseName,

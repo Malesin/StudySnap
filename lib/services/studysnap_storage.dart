@@ -168,7 +168,8 @@ class StudySnapStorage {
       final ext = p.extension(sourcePath).isEmpty
           ? '.jpg'
           : p.extension(sourcePath);
-      final fileName = 'slide_${DateTime.now().millisecondsSinceEpoch}$ext';
+      // Mikrodetik agar beberapa foto galeri yang disalin beruntun tidak saling menimpa
+      final fileName = 'slide_${DateTime.now().microsecondsSinceEpoch}$ext';
       final destPath = p.join(slidesDir.path, fileName);
 
       await sourceFile.copy(destPath);
