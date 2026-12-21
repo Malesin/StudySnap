@@ -2,6 +2,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../models/studysnap_models.dart';
 import '../services/audio_service.dart';
+import '../services/auth_service.dart';
+import 'welcome_screen.dart';
 import '../services/pdf_export_service.dart';
 import '../services/studysnap_storage.dart';
 import '../theme/app_theme.dart';
@@ -46,6 +48,54 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
         _geminiMode = mode;
       });
     }
+  }
+
+  Future<void> _handleLogout() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+        title: const Text(
+          'Keluar dari StudySnap?',
+          style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+        ),
+        content: const Text(
+          'Kamu akan logout dari akun Supabase di perangkat ini. '
+          'Akun dan datamu tetap tersimpan, tinggal login lagi.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Batal'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: StudySnapColors.danger,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Keluar'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      await AuthService.signOut();
+    } catch (_) {
+      // Offline dsb.: sesi lokal tetap dibersihkan di bawah supaya
+      // pengguna tidak terjebak di halaman Profil.
+    }
+    // Kembalikan data lokal ke data demo supaya akun berikutnya yang
+    // login di perangkat ini tidak mewarisi data pengguna sebelumnya.
+    await StudySnapStorage.resetToDemoData();
+    if (!mounted) return;
+    Navigator.pushAndRemoveUntil(
+      context,
+      MaterialPageRoute(builder: (_) => const WelcomeScreen()),
+      (route) => false,
+    );
   }
 
   void _showEditProfileDialog() {
@@ -136,7 +186,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
               child: const Text('Batal'),
             ),
             ElevatedButton(
-              onPressed: () {
+              onPressed: () async {
                 final updated = widget.profile.copyWith(
                   firstName: firstCtrl.text.trim().isEmpty
                       ? widget.profile.firstName
@@ -148,7 +198,10 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                   examDate: examDate,
                 );
                 widget.onProfileUpdated(updated);
-                Navigator.pop(ctx);
+                // Sinkronkan nama ke Supabase supaya tidak tertimpa
+                // nama lama saat aplikasi dibuka lagi.
+                await AuthService.updateFullName(updated.fullName);
+                if (ctx.mounted) Navigator.pop(ctx);
               },
               style: ElevatedButton.styleFrom(
                 backgroundColor: StudySnapColors.primary,
@@ -486,6 +539,16 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                             color: StudySnapColors.textMuted,
                           ),
                         ),
+                        if (AuthService.currentUser?.email != null) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            AuthService.currentUser!.email!,
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              color: StudySnapColors.textMuted,
+                            ),
+                          ),
+                        ],
                         const SizedBox(height: 8),
                         Container(
                           padding: const EdgeInsets.symmetric(
@@ -598,6 +661,14 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
               subtitle:
                   'Kembalikan mata kuliah awal (Paxos, Mobile Computing, Jarkom)',
               onTap: widget.onResetDemoData,
+            ),
+            const SizedBox(height: 10),
+            _MenuCard(
+              icon: Icons.logout_rounded,
+              iconColor: StudySnapColors.danger,
+              title: 'Keluar',
+              subtitle: 'Logout dari akun Supabase di perangkat ini',
+              onTap: _handleLogout,
             ),
           ],
         ),

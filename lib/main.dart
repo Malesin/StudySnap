@@ -1,4 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart'
+    show AuthChangeEvent, AuthState;
 import 'package:flutter/services.dart';
 import 'models/studysnap_models.dart';
 import 'screens/flashcards_tutor_screen.dart';
@@ -6,6 +10,7 @@ import 'screens/home_dashboard_screen.dart';
 import 'screens/profile_settings_screen.dart';
 import 'screens/quiz_arena_screen.dart';
 import 'screens/smart_camera_screen.dart';
+import 'services/auth_service.dart';
 import 'services/studysnap_storage.dart';
 import 'theme/app_theme.dart';
 import 'screens/welcome_screen.dart';
@@ -13,6 +18,10 @@ import 'screens/splash_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Hubungkan ke Supabase (login/sign up) dan pulihkan sesi tersimpan,
+  // supaya pengguna yang sudah login langsung masuk Home.
+  await AuthService.initialize();
 
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(
@@ -25,12 +34,107 @@ void main() async {
 }
 
 /// Root Aplikasi StudySnap — All-in-One Mobile AI Exam Preparation & Study Companion
-class StudySnapApp extends StatelessWidget {
+class StudySnapApp extends StatefulWidget {
   const StudySnapApp({super.key});
+
+  @override
+  State<StudySnapApp> createState() => _StudySnapAppState();
+}
+
+class _StudySnapAppState extends State<StudySnapApp> {
+  final _navigatorKey = GlobalKey<NavigatorState>();
+  StreamSubscription<AuthState>? _authSubscription;
+
+  @override
+  void initState() {
+    super.initState();
+    // Tautan reset password dari email membuka aplikasi lewat deep
+    // link; Supabase mengirim event passwordRecovery, lalu kita
+    // tampilkan form password baru.
+    _authSubscription = AuthService.authStateChanges.listen((state) {
+      if (state.event == AuthChangeEvent.passwordRecovery) {
+        _showNewPasswordDialog();
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _authSubscription?.cancel();
+    super.dispose();
+  }
+
+  void _showNewPasswordDialog() {
+    final context = _navigatorKey.currentContext;
+    if (context == null) return;
+    final passwordController = TextEditingController();
+    final formKey = GlobalKey<FormState>();
+
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+        title: const Text(
+          'Buat Password Baru',
+          style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+        ),
+        content: Form(
+          key: formKey,
+          child: TextFormField(
+            controller: passwordController,
+            obscureText: true,
+            autofocus: true,
+            decoration: const InputDecoration(
+              labelText: 'Password baru (min. 6 karakter)',
+            ),
+            validator: (value) => (value == null || value.length < 6)
+                ? 'Password minimal 6 karakter'
+                : null,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Batal'),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              if (!(formKey.currentState?.validate() ?? false)) return;
+              try {
+                await AuthService.updatePassword(passwordController.text);
+                if (!ctx.mounted) return;
+                Navigator.pop(ctx);
+                _navigatorKey.currentState?.pushNamedAndRemoveUntil(
+                  '/home',
+                  (route) => false,
+                );
+              } catch (e) {
+                if (!ctx.mounted) return;
+                ScaffoldMessenger.of(ctx).showSnackBar(
+                  SnackBar(
+                    content: Text(AuthService.friendlyError(e)),
+                    backgroundColor: StudySnapColors.danger,
+                  ),
+                );
+              }
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: StudySnapColors.primary,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Simpan Password'),
+          ),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      navigatorKey: _navigatorKey,
       title: 'StudySnap',
       debugShowCheckedModeBanner: false,
       theme: StudySnapTheme.lightTheme(),
@@ -40,7 +144,11 @@ class StudySnapApp extends StatelessWidget {
       },
 
       home: SplashScreen(
-        nextScreen: const WelcomeScreen(),
+        // Sudah login (sesi Supabase tersimpan) -> langsung Home.
+        // Belum login -> onboarding, lalu Daftar/Login.
+        nextScreen: AuthService.isSignedIn
+            ? const MainShellScreen()
+            : const WelcomeScreen(),
       ),
     );
   }
@@ -70,7 +178,20 @@ class _MainShellScreenState extends State<MainShellScreen> {
 
   Future<void> _loadInitialData() async {
     final loadedCourses = await StudySnapStorage.loadCourses();
-    final loadedProfile = await StudySnapStorage.loadProfile();
+    var loadedProfile = await StudySnapStorage.loadProfile();
+
+    // Samakan nama di aplikasi dengan akun Supabase yang sedang login
+    // (dari tabel profiles / metadata akun), bukan nama demo lokal.
+    if (AuthService.isSignedIn) {
+      final fullName = await AuthService.fetchFullName();
+      if (fullName != null && fullName.isNotEmpty) {
+        loadedProfile = loadedProfile.copyWith(
+          fullName: fullName,
+          firstName: fullName.split(' ').first,
+        );
+        await StudySnapStorage.saveProfile(loadedProfile);
+      }
+    }
     if (!mounted) return;
     setState(() {
       _courses = loadedCourses;
