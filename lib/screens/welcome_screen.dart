@@ -26,9 +26,8 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) => AuthScreen(
-          initialTab: isRegister ? 0 : 1,
-        ),
+        builder: (context) =>
+            isRegister ? const RegisterScreen() : const LoginScreen(),
       ),
     );
   }

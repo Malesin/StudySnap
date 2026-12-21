@@ -31,6 +31,7 @@ Cukup dengan **memotret slide kuliah**, **mengunggah file materi (`.pptx`, `.pdf
 
 | Modul | Deskripsi Fitur |
 | :--- | :--- |
+| **🔐 Login & Sign Up (Supabase)** | Daftar/login email & password lewat **Supabase Auth** (`supabase_flutter`): akun tersimpan di `auth.users`, nama lengkap masuk tabel `profiles` (RLS + trigger), sesi login tersimpan otomatis, ada lupa password & logout. Panduan hubungkan project: [`docs/SUPABASE_SETUP.md`](docs/SUPABASE_SETUP.md). |
 | **🏠 Home Dashboard** | Ringkasan persentase **Kesiapan Ujian**, countdown hari ujian, bel pengingat belajar, hero *Quick Scan*, dan kartu progres per mata kuliah. |
 | **📸 Smart Camera & Document Hub** | Kamera belakang *live* dengan senter flash (`camera`), pemilih galeri (`image_picker`), **pengenal teks *on-device* (`ML Kit`)**, serta **Upload File (`PPTX`, `PDF`, `DOCX`, `TXT`)** langsung dari penyimpanan HP. |
 | **📝 Quiz Arena & Peta Diagnostik** | 5 soal pilihan ganda dinamis dengan timer hitung mundur (`00:45`), progress bar 5 segmen, sorotan jawaban benar/salah, **Pembahasan Gemini AI + Audio TTS**, serta grafik **Peta Diagnostik Pemahaman** per subtopik. |

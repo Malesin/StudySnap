@@ -5,6 +5,7 @@ import 'package:archive/archive.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:memo/main.dart';
+import 'package:memo/screens/auth_screen.dart';
 import 'package:memo/services/gemini_study_service.dart';
 import 'package:memo/services/slide_document_parser.dart';
 import 'package:memo/services/studysnap_storage.dart';
@@ -67,7 +68,9 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     await tester.runAsync(() async {
-      await tester.pumpWidget(const StudySnapApp());
+      await tester.pumpWidget(
+        const MaterialApp(home: MainShellScreen()),
+      );
       await Future.delayed(const Duration(milliseconds: 250));
       await tester.pump(const Duration(milliseconds: 100));
     });
@@ -125,7 +128,9 @@ void main() {
   testWidgets('4. Compact viewport (800x600) has zero layout overflow across tabs',
       (WidgetTester tester) async {
     await tester.runAsync(() async {
-      await tester.pumpWidget(const StudySnapApp());
+      await tester.pumpWidget(
+        const MaterialApp(home: MainShellScreen()),
+      );
       await Future.delayed(const Duration(milliseconds: 250));
       await tester.pump(const Duration(milliseconds: 100));
     });
@@ -150,7 +155,9 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     await tester.runAsync(() async {
-      await tester.pumpWidget(const StudySnapApp());
+      await tester.pumpWidget(
+        const MaterialApp(home: MainShellScreen()),
+      );
       await Future.delayed(const Duration(milliseconds: 250));
       await tester.pump(const Duration(milliseconds: 100));
     });
@@ -293,5 +300,27 @@ void main() {
     );
     expect(parsedPdf.extension, 'pdf');
     expect(parsedPdf.extractedText, contains('Paging adalah teknik membagi memori'));
+  });
+
+  testWidgets('8. Auth screen memvalidasi form daftar sebelum ke Supabase',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(home: RegisterScreen()),
+    );
+    await tester.pump();
+
+    // Halaman Daftar tampil (terpisah dari halaman Masuk).
+    expect(find.text('Daftar'), findsWidgets);
+    expect(find.text('Sudah punya akun? '), findsOneWidget);
+    expect(find.text('Masuk'), findsOneWidget);
+
+    // Submit form kosong -> pesan validasi muncul, tidak masuk Home.
+    await tester.ensureVisible(find.widgetWithText(ElevatedButton, 'Daftar'));
+    await tester.pump();
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Daftar'));
+    await tester.pump();
+    expect(find.text('Nama lengkap minimal 3 karakter'), findsOneWidget);
+    expect(find.text('Masukkan alamat email yang valid'), findsOneWidget);
+    expect(find.text('Password minimal 6 karakter'), findsOneWidget);
   });
 }
