@@ -299,7 +299,12 @@ class UserStudyProfile {
   final String firstName;
   final String fullName;
   final String groupLabel;
-  final int examDaysLeft;
+
+  /// Tanggal ujian (hanya tanggal, tanpa jam). Null = belum diatur.
+  final DateTime? examDate;
+
+  /// Nama ujian opsional, mis. "UTS Mobile Computing".
+  final String examName;
   final int weeklyDeltaPercent;
   final int streakDays;
   final bool autoTtsEnabled;
@@ -308,26 +313,75 @@ class UserStudyProfile {
     this.firstName = 'Ryan',
     this.fullName = 'Ryan Rahardjo',
     this.groupLabel = 'Kelompok 12 • Mobile Computing',
-    this.examDaysLeft = 3,
+    this.examDate,
+    this.examName = '',
     this.weeklyDeltaPercent = 12,
     this.streakDays = 5,
     this.autoTtsEnabled = false,
   });
 
+  /// Profil demo awal: ujian 3 hari dari hari ini.
+  factory UserStudyProfile.demo({DateTime? now}) {
+    final today = dateOnly(now ?? DateTime.now());
+    return UserStudyProfile(
+      examDate: DateTime(today.year, today.month, today.day + 3),
+    );
+  }
+
+  /// Membuang komponen jam dari sebuah tanggal.
+  static DateTime dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
+
+  /// Selisih hari kalender dari [now] (default: hari ini) ke [examDate].
+  /// Negatif = ujian sudah lewat, null = tanggal ujian belum diatur.
+  int? daysUntilExam([DateTime? now]) {
+    final exam = examDate;
+    if (exam == null) return null;
+    final n = now ?? DateTime.now();
+    // Pakai UTC agar perpindahan DST tidak menggeser hitungan hari.
+    final from = DateTime.utc(n.year, n.month, n.day);
+    final to = DateTime.utc(exam.year, exam.month, exam.day);
+    return to.difference(from).inDays;
+  }
+
+  /// Sebutan ujian: nama ujian bila diisi, selain itu "Ujian".
+  String get examLabel => examName.trim().isEmpty ? 'Ujian' : examName.trim();
+
+  /// Teks hitung mundur, mis. "UTS Mobile Computing dalam 3 hari".
+  String examCountdownText([DateTime? now]) {
+    final days = daysUntilExam(now);
+    if (days == null) return 'Tanggal ujian belum diatur';
+    if (days < 0) return '$examLabel sudah lewat, atur tanggal baru';
+    if (days == 0) return 'Hari ini ujian!';
+    if (days == 1) return '$examLabel besok!';
+    return '$examLabel dalam $days hari';
+  }
+
+  /// Label singkat untuk chip profil, mis. "Ujian H-3".
+  String examShortLabel([DateTime? now]) {
+    final days = daysUntilExam(now);
+    if (days == null) return 'Atur Tanggal Ujian';
+    if (days < 0) return 'Ujian Lewat';
+    if (days == 0) return 'Hari H Ujian';
+    return 'Ujian H-$days';
+  }
+
   UserStudyProfile copyWith({
     String? firstName,
     String? fullName,
     String? groupLabel,
-    int? examDaysLeft,
+    DateTime? examDate,
+    String? examName,
     int? weeklyDeltaPercent,
     int? streakDays,
     bool? autoTtsEnabled,
   }) {
+    final nextExam = examDate ?? this.examDate;
     return UserStudyProfile(
       firstName: firstName ?? this.firstName,
       fullName: fullName ?? this.fullName,
       groupLabel: groupLabel ?? this.groupLabel,
-      examDaysLeft: (examDaysLeft ?? this.examDaysLeft).clamp(1, 365),
+      examDate: nextExam == null ? null : dateOnly(nextExam),
+      examName: examName ?? this.examName,
       weeklyDeltaPercent: weeklyDeltaPercent ?? this.weeklyDeltaPercent,
       streakDays: streakDays ?? this.streakDays,
       autoTtsEnabled: autoTtsEnabled ?? this.autoTtsEnabled,
@@ -338,19 +392,42 @@ class UserStudyProfile {
         'firstName': firstName,
         'fullName': fullName,
         'groupLabel': groupLabel,
-        'examDaysLeft': examDaysLeft,
+        if (examDate != null) 'examDate': _isoDate(examDate!),
+        'examName': examName,
         'weeklyDeltaPercent': weeklyDeltaPercent,
         'streakDays': streakDays,
         'autoTtsEnabled': autoTtsEnabled,
       };
 
-  factory UserStudyProfile.fromJson(Map<String, dynamic> json) {
+  static String _isoDate(DateTime d) =>
+      '${d.year.toString().padLeft(4, '0')}-'
+      '${d.month.toString().padLeft(2, '0')}-'
+      '${d.day.toString().padLeft(2, '0')}';
+
+  /// [now] hanya untuk pengujian (migrasi `examDaysLeft` lama).
+  factory UserStudyProfile.fromJson(Map<String, dynamic> json,
+      {DateTime? now}) {
+    DateTime? examDate;
+    final rawDate = json['examDate'];
+    if (rawDate != null) {
+      final parsed = DateTime.tryParse(rawDate.toString());
+      if (parsed != null) examDate = dateOnly(parsed);
+    }
+    // Migrasi profil lama yang hanya menyimpan jumlah hari (examDaysLeft):
+    // jadikan tanggal = hari ini + jumlah hari tersebut.
+    final legacyDays = json['examDaysLeft'];
+    if (examDate == null && legacyDays is num) {
+      final today = dateOnly(now ?? DateTime.now());
+      examDate = DateTime(
+          today.year, today.month, today.day + legacyDays.toInt().clamp(0, 365));
+    }
     return UserStudyProfile(
       firstName: json['firstName']?.toString() ?? 'Ryan',
       fullName: json['fullName']?.toString() ?? 'Ryan Rahardjo',
       groupLabel:
           json['groupLabel']?.toString() ?? 'Kelompok 12 • Mobile Computing',
-      examDaysLeft: ((json['examDaysLeft'] as num?)?.toInt() ?? 3).clamp(1, 365),
+      examDate: examDate,
+      examName: json['examName']?.toString() ?? '',
       weeklyDeltaPercent: (json['weeklyDeltaPercent'] as num?)?.toInt() ?? 12,
       streakDays: (json['streakDays'] as num?)?.toInt() ?? 5,
       autoTtsEnabled: json['autoTtsEnabled'] as bool? ?? false,

@@ -4,6 +4,7 @@ import '../models/studysnap_models.dart';
 import '../services/audio_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ask_my_slide_sheet.dart';
+import '../widgets/swipeable_flashcard.dart';
 
 class _CardRef {
   final CourseStudySet course;
@@ -153,6 +154,23 @@ class _FlashcardsTutorScreenState extends State<FlashcardsTutorScreen>
       );
   }
 
+  /// "Belum Paham" / geser kiri: kembali ke Box 1 agar lebih sering diulang.
+  void _markForgotten(_CardRef ref) => _rateCard(
+        ref,
+        nextBox: 1,
+        feedback: 'Kartu dipindahkan ke Box 1 untuk review lebih sering.',
+      );
+
+  /// "Sudah Ingat" / geser kanan: naik satu box Leitner.
+  void _markRemembered(_CardRef ref) {
+    final nextBox = (ref.card.leitnerBox + 1).clamp(1, 5);
+    _rateCard(
+      ref,
+      nextBox: nextBox,
+      feedback: 'Bagus! Kartu naik ke Box $nextBox.',
+    );
+  }
+
   void _openAskMySlide(_CardRef? activeRef, {bool autoStartMic = false}) {
     if (widget.courses.isEmpty) return;
     final course = activeRef?.course ?? _fallbackCourse;
@@ -246,30 +264,34 @@ class _FlashcardsTutorScreenState extends State<FlashcardsTutorScreen>
                 )
               : SizedBox(
                   height: isCompact ? 300 : null,
-                  child: GestureDetector(
-                    onTap: _toggleFlip,
-                    child: Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        // Tilted Shadow Deck Card Underneath
-                        Positioned.fill(
-                          top: 10,
-                          bottom: 2,
-                          left: 6,
-                          right: 6,
-                          child: Transform.rotate(
-                            angle: -0.028,
-                            child: Container(
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFDCE4FD),
-                                borderRadius: BorderRadius.circular(26),
-                              ),
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      // Tilted Shadow Deck Card Underneath
+                      Positioned.fill(
+                        top: 10,
+                        bottom: 2,
+                        left: 6,
+                        right: 6,
+                        child: Transform.rotate(
+                          angle: -0.028,
+                          child: Container(
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFDCE4FD),
+                              borderRadius: BorderRadius.circular(26),
                             ),
                           ),
                         ),
+                      ),
 
-                        // 3D Animated Card
-                        AnimatedBuilder(
+                      // 3D Animated Card: ketuk = flip,
+                      // geser kanan = Hafal, geser kiri = Lupa
+                      SwipeableFlashcard(
+                        key: ValueKey('swipe_${displayRef.card.id}'),
+                        onTap: _toggleFlip,
+                        onSwipeRight: () => _markRemembered(displayRef),
+                        onSwipeLeft: () => _markForgotten(displayRef),
+                          child: AnimatedBuilder(
                           animation: _flipController,
                           builder: (context, _) {
                             final angle = _flipController.value * math.pi;
@@ -297,8 +319,8 @@ class _FlashcardsTutorScreenState extends State<FlashcardsTutorScreen>
                             );
                           },
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 );
 
@@ -490,7 +512,7 @@ class _FlashcardsTutorScreenState extends State<FlashcardsTutorScreen>
             const SizedBox(height: 14),
             const Center(
               child: Text(
-                'Seberapa kuat ingatanmu?',
+                'Geser kanan = Hafal, kiri = Lupa, atau pilih:',
                 style: TextStyle(
                   fontSize: 13.5,
                   fontWeight: FontWeight.w500,
@@ -511,12 +533,7 @@ class _FlashcardsTutorScreenState extends State<FlashcardsTutorScreen>
                     fgColor: const Color(0xFFD9383A),
                     onTap: displayRef == null
                         ? null
-                        : () => _rateCard(
-                              displayRef,
-                              nextBox: 1,
-                              feedback:
-                                  'Kartu dipindahkan ke Box 1 untuk review lebih sering.',
-                            ),
+                        : () => _markForgotten(displayRef),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -528,13 +545,7 @@ class _FlashcardsTutorScreenState extends State<FlashcardsTutorScreen>
                     fgColor: const Color(0xFF0E9F6E),
                     onTap: displayRef == null
                         ? null
-                        : () => _rateCard(
-                              displayRef,
-                              nextBox:
-                                  (displayRef.card.leitnerBox + 1).clamp(1, 5),
-                              feedback:
-                                  'Bagus! Kartu naik ke Box ${(displayRef.card.leitnerBox + 1).clamp(1, 5)}.',
-                            ),
+                        : () => _markRemembered(displayRef),
                   ),
                 ),
                 const SizedBox(width: 10),

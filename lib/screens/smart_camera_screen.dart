@@ -100,6 +100,17 @@ class _SmartCameraScreenState extends State<SmartCameraScreen>
   String? _customSlideText;
   String? _customCourseName;
 
+  /// Foto-foto dari galeri (urut sesuai pilihan) beserta teks OCR masing-masing.
+  /// Foto pertama juga disimpan di [_capturedImagePath] sebagai sampul.
+  final List<String> _galleryPhotoPaths = [];
+  final List<String?> _galleryOcrTexts = [];
+
+  bool get _hasGalleryPhotos =>
+      _galleryPhotoPaths.isNotEmpty &&
+      _capturedImagePath == _galleryPhotoPaths.first;
+
+  bool get _isMultiPhoto => _hasGalleryPhotos && _galleryPhotoPaths.length > 1;
+
   @override
   void initState() {
     super.initState();
@@ -247,6 +258,10 @@ class _SmartCameraScreenState extends State<SmartCameraScreen>
     if (_uploadedDoc != null) {
       return _uploadedDoc!.inferredTitle;
     }
+    if (_isMultiPhoto) {
+      return SlideDocumentParser.combinePhotoTexts(_galleryOcrTexts)
+          .inferredTitle;
+    }
     if (_capturedImagePath != null) {
       if (_ocrExtractedText != null && _ocrExtractedText!.isNotEmpty) {
         final firstLine = _ocrExtractedText!
@@ -332,6 +347,122 @@ class _SmartCameraScreenState extends State<SmartCameraScreen>
     }
   }
 
+  /// Galeri: pilih beberapa foto sekaligus (maks. 10) untuk digabung jadi satu set belajar.
+  /// [append] = tambah ke foto galeri yang sudah dipilih.
+  Future<void> _pickPhotosFromGallery({bool append = false}) async {
+    if (_isParsingInput || _isGenerating) return;
+
+    const maxPhotos = GeminiStudyService.maxPhotosPerStudySet;
+    final alreadyPicked =
+        append && _hasGalleryPhotos ? _galleryPhotoPaths.length : 0;
+    final remaining = maxPhotos - alreadyPicked;
+    if (remaining <= 0) {
+      _showPhotoLimitMessage();
+      return;
+    }
+
+    try {
+      final files = await _picker.pickMultiImage(
+        imageQuality: 85,
+        maxWidth: 1600,
+        limit: remaining >= 2 ? remaining : null,
+      );
+      if (files.isEmpty) return;
+
+      final overLimit = files.length > remaining;
+      final chosen = overLimit ? files.take(remaining).toList() : files;
+
+      if (mounted) setState(() => _isParsingInput = true);
+
+      final savedPaths = <String>[];
+      final ocrTexts = <String?>[];
+      for (final file in chosen) {
+        final savedPath =
+            await StudySnapStorage.copyImageToPermanentDir(file.path);
+        savedPaths.add(savedPath);
+        ocrTexts.add(
+            await SlideDocumentParser.recognizeTextFromImage(savedPath));
+      }
+
+      await _disposeCamera();
+
+      if (!mounted) return;
+      setState(() {
+        if (alreadyPicked == 0) {
+          _galleryPhotoPaths.clear();
+          _galleryOcrTexts.clear();
+          _customSlideTitle = null;
+          _customCourseName = null;
+        }
+        _galleryPhotoPaths.addAll(savedPaths);
+        _galleryOcrTexts.addAll(ocrTexts);
+        _syncGalleryCover();
+        _uploadedDoc = null;
+        _customSlideText = null;
+        _usingSampleMode = false;
+        _isParsingInput = false;
+      });
+
+      if (overLimit) _showPhotoLimitMessage();
+    } catch (e) {
+      debugPrint('Gagal memilih foto galeri: $e');
+      if (!mounted) return;
+      setState(() => _isParsingInput = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          behavior: SnackBarBehavior.floating,
+          content: Text(
+              'Galeri tidak dapat diakses. Coba lagi atau gunakan Upload File PPT/PDF!'),
+          backgroundColor: StudySnapColors.primary,
+        ),
+      );
+    }
+  }
+
+  void _showPhotoLimitMessage() {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(
+        const SnackBar(
+          behavior: SnackBarBehavior.floating,
+          content: Text(
+              'Maksimal ${GeminiStudyService.maxPhotosPerStudySet} foto per set belajar ya! Foto selebihnya tidak ikut dipilih.'),
+          backgroundColor: StudySnapColors.warning,
+        ),
+      );
+  }
+
+  /// Foto galeri pertama menjadi sampul & sumber teks untuk alur 1 foto
+  void _syncGalleryCover() {
+    if (_galleryPhotoPaths.isEmpty) {
+      _capturedImagePath = null;
+      _ocrExtractedText = null;
+    } else {
+      _capturedImagePath = _galleryPhotoPaths.first;
+      _ocrExtractedText = _galleryOcrTexts.first;
+    }
+  }
+
+  void _clearGalleryPhotos() {
+    _galleryPhotoPaths.clear();
+    _galleryOcrTexts.clear();
+  }
+
+  void _removeGalleryPhoto(int index) {
+    if (_isParsingInput || _isGenerating) return;
+    if (index < 0 || index >= _galleryPhotoPaths.length) return;
+    if (_galleryPhotoPaths.length == 1) {
+      _resetToLiveCamera();
+      return;
+    }
+    setState(() {
+      _galleryPhotoPaths.removeAt(index);
+      _galleryOcrTexts.removeAt(index);
+      _syncGalleryCover();
+    });
+  }
+
   Future<void> _processPickedImagePath(String rawPath) async {
     final savedPath = await StudySnapStorage.copyImageToPermanentDir(rawPath);
     final ocrText = await SlideDocumentParser.recognizeTextFromImage(savedPath);
@@ -340,6 +471,7 @@ class _SmartCameraScreenState extends State<SmartCameraScreen>
 
     if (!mounted) return;
     setState(() {
+      _clearGalleryPhotos();
       _capturedImagePath = savedPath;
       _ocrExtractedText = ocrText;
       _uploadedDoc = null;
@@ -374,6 +506,7 @@ class _SmartCameraScreenState extends State<SmartCameraScreen>
 
       if (!mounted) return;
       setState(() {
+        _clearGalleryPhotos();
         _uploadedDoc = parsed;
         _capturedImagePath = null;
         _ocrExtractedText = null;
@@ -400,6 +533,7 @@ class _SmartCameraScreenState extends State<SmartCameraScreen>
 
   void _resetToLiveCamera() {
     setState(() {
+      _clearGalleryPhotos();
       _capturedImagePath = null;
       _ocrExtractedText = null;
       _uploadedDoc = null;
@@ -427,6 +561,10 @@ class _SmartCameraScreenState extends State<SmartCameraScreen>
         final textCtrl = TextEditingController(
           text: _customSlideText ??
               _uploadedDoc?.extractedText ??
+              (_isMultiPhoto
+                  ? SlideDocumentParser.combinePhotoTexts(_galleryOcrTexts)
+                      .extractedText
+                  : null) ??
               _ocrExtractedText ??
               '',
         );
@@ -473,6 +611,7 @@ class _SmartCameraScreenState extends State<SmartCameraScreen>
                       onSelected: (_) {
                         _disposeCamera();
                         setState(() {
+                          _clearGalleryPhotos();
                           _presetIndex = i;
                           _usingSampleMode = true;
                           _capturedImagePath = null;
@@ -539,6 +678,7 @@ class _SmartCameraScreenState extends State<SmartCameraScreen>
                             ? null
                             : textCtrl.text.trim();
                         if (_customSlideText != null) {
+                          _clearGalleryPhotos();
                           _uploadedDoc = null;
                           _capturedImagePath = null;
                           _usingSampleMode = false;
@@ -595,16 +735,25 @@ class _SmartCameraScreenState extends State<SmartCameraScreen>
           '${_currentPreset.title}\n${_currentPreset.points.join('\n')}';
     }
 
-    final result = await GeminiStudyService.generateStudySetFromSlide(
-      imagePath: _capturedImagePath,
-      pdfBytes: _uploadedDoc?.pdfBytes,
-      slideText: effectiveText,
-      documentSections: _uploadedDoc?.sections,
-      preferredCourseName:
-          _displayCourse.isNotEmpty ? _displayCourse : null,
-      slideTitleHint: _displayTitle,
-      slideCountOverride: _uploadedDoc?.slideCount,
-    );
+    final result = _isMultiPhoto && _customSlideText == null
+        // Beberapa foto galeri: setiap foto = 1 slide, digabung jadi satu set belajar
+        ? await GeminiStudyService.generateStudySetFromPhotos(
+            imagePaths: List.of(_galleryPhotoPaths),
+            ocrTexts: List.of(_galleryOcrTexts),
+            preferredCourseName:
+                _displayCourse.isNotEmpty ? _displayCourse : null,
+            slideTitleHint: _displayTitle,
+          )
+        : await GeminiStudyService.generateStudySetFromSlide(
+            imagePath: _capturedImagePath,
+            pdfBytes: _uploadedDoc?.pdfBytes,
+            slideText: effectiveText,
+            documentSections: _uploadedDoc?.sections,
+            preferredCourseName:
+                _displayCourse.isNotEmpty ? _displayCourse : null,
+            slideTitleHint: _displayTitle,
+            slideCountOverride: _uploadedDoc?.slideCount,
+          );
 
     if (!mounted) return;
     setState(() => _isGenerating = false);
@@ -734,7 +883,9 @@ class _SmartCameraScreenState extends State<SmartCameraScreen>
                                 Text(
                                   _uploadedDoc != null
                                       ? '${_uploadedDoc!.extension.toUpperCase()} FILE'
-                                      : (_capturedImagePath != null
+                                      : (_isMultiPhoto
+                                          ? '${_galleryPhotoPaths.length} FOTO'
+                                          : _capturedImagePath != null
                                           ? 'CAPTURED'
                                           : (_cameraReady ? 'LIVE' : 'DEMO')),
                                   style: const TextStyle(
@@ -810,7 +961,9 @@ class _SmartCameraScreenState extends State<SmartCameraScreen>
                                     ? 'Memproses slide / dokumen...'
                                     : (_uploadedDoc != null
                                         ? '${_uploadedDoc!.slideCount} Slide Berhasil Diekstrak'
-                                        : (_capturedImagePath != null
+                                        : (_isMultiPhoto
+                                            ? '${_galleryPhotoPaths.length} Foto • Digabung Jadi 1 Set Belajar'
+                                            : _capturedImagePath != null
                                             ? 'Foto Slide Siap • Zero-OCR Aktif'
                                             : (_cameraReady
                                                 ? 'Arahkan ke slide & ketuk tombol Jepret'
@@ -888,7 +1041,7 @@ class _SmartCameraScreenState extends State<SmartCameraScreen>
                       child: _LabeledCameraAction(
                         icon: Icons.photo_library_outlined,
                         label: 'Galeri',
-                        onTap: () => _pickImageFromSystem(ImageSource.gallery),
+                        onTap: _pickPhotosFromGallery,
                       ),
                     ),
                     Expanded(
@@ -1037,6 +1190,7 @@ class _SmartCameraScreenState extends State<SmartCameraScreen>
                         ),
                       ],
                     ),
+                    if (_hasGalleryPhotos) _buildGalleryPhotoStrip(),
                     const SizedBox(height: 10),
                     SizedBox(
                       width: double.infinity,
@@ -1088,6 +1242,54 @@ class _SmartCameraScreenState extends State<SmartCameraScreen>
             return Column(children: contentChildren);
           },
         ),
+      ),
+    );
+  }
+
+  /// Strip thumbnail foto galeri + jumlah + tombol hapus/tambah sebelum generate
+  Widget _buildGalleryPhotoStrip() {
+    const maxPhotos = GeminiStudyService.maxPhotosPerStudySet;
+    final count = _galleryPhotoPaths.length;
+    final canAddMore = count < maxPhotos;
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 2),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            count > 1
+                ? '$count dari $maxPhotos foto dipilih • jadi $count slide'
+                : '1 foto dipilih • tambah hingga $maxPhotos foto',
+            style: const TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
+              color: StudySnapColors.textMuted,
+            ),
+          ),
+          const SizedBox(height: 6),
+          SizedBox(
+            height: 64,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: count + (canAddMore ? 1 : 0),
+              separatorBuilder: (_, _) => const SizedBox(width: 8),
+              itemBuilder: (context, i) {
+                if (i == count) {
+                  return _AddGalleryPhotoTile(
+                    onTap: () => _pickPhotosFromGallery(append: true),
+                  );
+                }
+                return _GalleryPhotoThumb(
+                  path: _galleryPhotoPaths[i],
+                  number: i + 1,
+                  onRemove: () => _removeGalleryPhoto(i),
+                );
+              },
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -1183,6 +1385,136 @@ class _SmartCameraScreenState extends State<SmartCameraScreen>
             ),
           ),
       ],
+    );
+  }
+}
+
+class _GalleryPhotoThumb extends StatelessWidget {
+  final String path;
+  final int number;
+  final VoidCallback onRemove;
+
+  const _GalleryPhotoThumb({
+    required this.path,
+    required this.number,
+    required this.onRemove,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 64,
+      height: 64,
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: Image.file(
+                File(path),
+                fit: BoxFit.cover,
+                cacheWidth: 160,
+                errorBuilder: (_, _, _) => Container(
+                  color: StudySnapColors.primaryTint,
+                  child: const Icon(
+                    Icons.image_outlined,
+                    color: StudySnapColors.primary,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            left: 4,
+            bottom: 4,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+              decoration: BoxDecoration(
+                color: StudySnapColors.primary,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                '$number',
+                style: const TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w800,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            top: 0,
+            right: 0,
+            child: Semantics(
+              button: true,
+              label: 'Hapus foto $number',
+              child: InkWell(
+                onTap: onRemove,
+                customBorder: const CircleBorder(),
+                child: Padding(
+                  padding: const EdgeInsets.all(3),
+                  child: Container(
+                    width: 20,
+                    height: 20,
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.65),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.close_rounded,
+                      size: 13,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AddGalleryPhotoTile extends StatelessWidget {
+  final VoidCallback onTap;
+
+  const _AddGalleryPhotoTile({required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        width: 64,
+        height: 64,
+        decoration: BoxDecoration(
+          color: StudySnapColors.primaryTint,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: StudySnapColors.primarySoftBorder),
+        ),
+        child: const Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              Icons.add_photo_alternate_outlined,
+              size: 20,
+              color: StudySnapColors.primary,
+            ),
+            SizedBox(height: 2),
+            Text(
+              'Tambah',
+              style: TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
+                color: StudySnapColors.primary,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

@@ -2,8 +2,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../models/studysnap_models.dart';
 import '../services/audio_service.dart';
+import '../services/pdf_export_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ask_my_slide_sheet.dart';
+import '../widgets/pdf_export_button.dart';
 
 /// Tab 3: Quiz Arena (Active Recall) sesuai desain Figma StudySnap + Diagnostic Map
 class QuizArenaScreen extends StatefulWidget {
@@ -930,6 +932,17 @@ class _QuizArenaScreenState extends State<QuizArenaScreen> {
                   ),
                 ),
               ],
+            ),
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              child: PdfExportButton(
+                label: 'Ekspor Hasil ke PDF',
+                onExport: () => PdfExportService.shareQuizResult(
+                  course: course,
+                  userAnswers: Map.of(_userAnswers),
+                ),
+              ),
             ),
           ],
         ),
