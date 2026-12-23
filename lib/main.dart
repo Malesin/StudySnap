@@ -11,6 +11,7 @@ import 'screens/profile_settings_screen.dart';
 import 'screens/quiz_arena_screen.dart';
 import 'screens/smart_camera_screen.dart';
 import 'services/auth_service.dart';
+import 'services/study_sync_service.dart';
 import 'services/studysnap_storage.dart';
 import 'theme/app_theme.dart';
 import 'screens/welcome_screen.dart';
@@ -22,6 +23,7 @@ void main() async {
   // Hubungkan ke Supabase (login/sign up) dan pulihkan sesi tersimpan,
   // supaya pengguna yang sudah login langsung masuk Home.
   await AuthService.initialize();
+  StudySyncService.initialize();
 
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(
@@ -52,6 +54,9 @@ class _StudySnapAppState extends State<StudySnapApp> {
     // link; Supabase mengirim event passwordRecovery, lalu kita
     // tampilkan form password baru.
     _authSubscription = AuthService.authStateChanges.listen((state) {
+      if (state.event == AuthChangeEvent.signedIn) {
+        StudySyncService.pull();
+      }
       if (state.event == AuthChangeEvent.passwordRecovery) {
         _showNewPasswordDialog();
       }
@@ -177,6 +182,11 @@ class _MainShellScreenState extends State<MainShellScreen> {
   }
 
   Future<void> _loadInitialData() async {
+    // Tarik data pembelajaran dari Supabase dulu (bila login dan
+    // data cloud lebih baru), baru baca data lokal.
+    if (AuthService.isSignedIn) {
+      await StudySyncService.pull();
+    }
     final loadedCourses = await StudySnapStorage.loadCourses();
     var loadedProfile = await StudySnapStorage.loadProfile();
 
