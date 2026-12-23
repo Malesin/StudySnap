@@ -13,6 +13,31 @@ class StudySnapStorage {
   static const String _keyGeminiApiKey = 'gemini_api_key';
   static const String _keyGeminiModelMode = 'gemini_model_mode';
 
+  /// Kunci-kunci data pembelajaran yang disinkronkan ke Supabase
+  /// (lihat StudySyncService). Gemini API key sengaja TIDAK ikut.
+  static const String keyCourses = _keyCourses;
+  static const String keyProfile = _keyProfile;
+  static const String keyTryoutHistory = 'studysnap_tryout_history_v1';
+  static const String keyStudyUpdatedAt = 'studysnap_study_updated_at_v1';
+
+  /// Dipanggil setiap data pembelajaran berubah lokal, supaya
+  /// StudySyncService bisa menjadwalkan push ke Supabase.
+  static void Function()? onStudyDataChanged;
+
+  /// Tandai data pembelajaran berubah (dipakai TryoutService).
+  static Future<void> markStudyDataChanged() async {
+    final prefs = await SharedPreferences.getInstance();
+    await _markStudyDataChanged(prefs);
+  }
+
+  static Future<void> _markStudyDataChanged(SharedPreferences prefs) async {
+    await prefs.setString(
+      keyStudyUpdatedAt,
+      DateTime.now().toUtc().toIso8601String(),
+    );
+    onStudyDataChanged?.call();
+  }
+
   /// Mengambil mode model Gemini yang dipilih ('deep_pro' atau 'fast_flash')
   static Future<String> getPreferredGeminiMode() async {
     final prefs = await SharedPreferences.getInstance();
@@ -76,6 +101,7 @@ class StudySnapStorage {
     final prefs = await SharedPreferences.getInstance();
     final encoded = jsonEncode(courses.map((c) => c.toJson()).toList());
     await prefs.setString(_keyCourses, encoded);
+    await _markStudyDataChanged(prefs);
   }
 
   /// Menambah atau memperbarui satu paket belajar
@@ -121,6 +147,7 @@ class StudySnapStorage {
   static Future<void> saveProfile(UserStudyProfile profile) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_keyProfile, jsonEncode(profile.toJson()));
+    await _markStudyDataChanged(prefs);
   }
 
   /// Menghitung persentase kesiapan ujian (rata-rata skor kuis + bonus penguasaan kartu Leitner)

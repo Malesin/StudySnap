@@ -53,6 +53,11 @@ class AuthService {
 
   static SupabaseClient get _client => Supabase.instance.client;
 
+  /// Client Supabase untuk service lain (mis. sinkron data belajar).
+  /// Null kalau Supabase belum terinisialisasi.
+  static SupabaseClient? get clientOrNull =>
+      _initialized ? _client : null;
+
   static User? get currentUser =>
       _initialized ? _client.auth.currentUser : null;
 

@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/studysnap_models.dart';
+import 'studysnap_storage.dart';
 
 /// Satu soal di dalam paket Tryout, lengkap dengan asal mata kuliahnya.
 class TryoutQuestion {
@@ -228,6 +229,7 @@ class TryoutService {
       _keyHistory,
       jsonEncode(list.map((a) => a.toJson()).toList()),
     );
+    await StudySnapStorage.markStudyDataChanged();
     return list;
   }
 }
