@@ -83,3 +83,43 @@ create trigger on_auth_user_created
   after insert on auth.users
   for each row
   execute function public.handle_new_user();
+
+-- ============================================================
+-- Data pembelajaran (courses, flashcards, quiz, tryout, profil
+-- belajar) disimpan sebagai satu dokumen JSONB per pengguna.
+-- Aplikasi tetap offline-first: data lokal di perangkat adalah
+-- sumber utama, tabel ini salinan cloud untuk sinkron antar
+-- perangkat dengan strategi last-write-wins (updated_at).
+-- ============================================================
+
+create table if not exists public.study_data (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  data jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default now()
+);
+
+alter table public.study_data enable row level security;
+
+drop policy if exists "study_data_select_own" on public.study_data;
+create policy "study_data_select_own"
+  on public.study_data
+  for select
+  to authenticated
+  using (auth.uid() = user_id);
+
+drop policy if exists "study_data_insert_own" on public.study_data;
+create policy "study_data_insert_own"
+  on public.study_data
+  for insert
+  to authenticated
+  with check (auth.uid() = user_id);
+
+drop policy if exists "study_data_update_own" on public.study_data;
+create policy "study_data_update_own"
+  on public.study_data
+  for update
+  to authenticated
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+
+grant select, insert, update on public.study_data to authenticated;
